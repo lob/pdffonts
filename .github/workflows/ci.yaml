@@ -30,6 +30,34 @@ jobs:
       - name: Enforce coverage
         run: docker exec -t "$CONTAINER_NAME" ./scripts/enforce_coverage.sh
 
+      - name: Copy coverage and JUnit reports out of the test container
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          mkdir -p coverage reports
+          docker cp "$CONTAINER_NAME":/app/reports/junit.xml reports/junit.xml || echo "::warning::junit.xml missing"
+          docker cp "$CONTAINER_NAME":/app/coverage.info coverage/lcov.info \
+            && sed -i 's|^SF:/app/|SF:|' coverage/lcov.info \
+            || echo "::warning::lcov.info missing"
+
+      - name: Upload coverage
+        if: ${{ !cancelled() && hashFiles('coverage/lcov.info') != '' && github.event_name == 'push' && github.ref_type == 'branch' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: coverage
+          path: coverage/lcov.info
+          retention-days: 1
+          if-no-files-found: error
+
+      - name: Upload JUnit results
+        if: ${{ !cancelled() && hashFiles('reports/junit.xml') != '' && github.event_name == 'push' && github.ref_type == 'branch' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: test-results
+          path: reports/junit.xml
+          retention-days: 3
+          if-no-files-found: warn
+
       - name: Cleanup
         if: always()
         run: |
