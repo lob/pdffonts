@@ -15,7 +15,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
         with:
-          fetch-depth: 0 # base branch history for diff-coverage
+          fetch-depth: ${{ github.ref_name != github.event.repository.default_branch && '0' || '1' }} # full history only where diff-coverage runs
 
       - name: Build container image
         run: docker build --build-arg NODE_ENV=development -t "$CONTAINER_IMAGE" .
@@ -52,7 +52,7 @@ jobs:
           if-no-files-found: error
 
       - name: Diff coverage (report only)
-        if: ${{ !cancelled() && hashFiles('coverage/lcov.info') != '' && github.ref_name != github.event.repository.default_branch }}
+        if: ${{ success() && hashFiles('coverage/lcov.info') != '' && github.ref_name != github.event.repository.default_branch }}
         continue-on-error: true
         env:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
