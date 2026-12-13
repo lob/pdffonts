@@ -14,6 +14,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # base branch history for diff-coverage
 
       - name: Build container image
         run: docker build --build-arg NODE_ENV=development -t "$CONTAINER_IMAGE" .
@@ -48,6 +50,17 @@ jobs:
           path: coverage/lcov.info
           retention-days: 1
           if-no-files-found: error
+
+      - name: Diff coverage (report only)
+        if: ${{ !cancelled() && hashFiles('coverage/lcov.info') != '' && github.ref_name != github.event.repository.default_branch }}
+        continue-on-error: true
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        # this workflow runs on branch pushes only, so diff against the default branch
+        run: |
+          pip install --quiet diff-cover==12.0.0
+          diff-cover coverage/lcov.info --compare-branch="origin/$DEFAULT_BRANCH" --format markdown:diff-coverage.md
+          cat diff-coverage.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Cleanup
         if: always()
