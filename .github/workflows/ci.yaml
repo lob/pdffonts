@@ -41,8 +41,14 @@ jobs:
             && sed -i 's|^SF:/app/|SF:|' coverage/lcov.info \
             || echo "::warning::lcov.info missing"
 
+      - name: Cleanup
+        if: always()
+        run: |
+          docker rm --force "$CONTAINER_NAME"
+          docker rmi "$CONTAINER_IMAGE"
+
       - name: Upload coverage
-        if: ${{ !cancelled() && hashFiles('coverage/lcov.info') != '' && github.event_name == 'push' && github.ref_type == 'branch' }}
+        if: ${{ !cancelled() && hashFiles('coverage/lcov.info') != '' && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'push' && github.ref_type == 'branch')) }}
         continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -61,9 +67,3 @@ jobs:
           pip install --quiet diff-cover==12.0.0
           diff-cover coverage/lcov.info --compare-branch="origin/$DEFAULT_BRANCH" --format markdown:diff-coverage.md
           cat diff-coverage.md >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Cleanup
-        if: always()
-        run: |
-          docker rm --force "$CONTAINER_NAME"
-          docker rmi "$CONTAINER_IMAGE"
