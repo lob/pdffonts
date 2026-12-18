@@ -30,8 +30,27 @@ jobs:
       - name: Enforce coverage
         run: docker exec -t "$CONTAINER_NAME" ./scripts/enforce_coverage.sh
 
+      - name: Copy coverage report out of the test container
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          mkdir -p coverage
+          docker cp "$CONTAINER_NAME":/app/coverage.info coverage/lcov.info \
+            && sed -i 's|^SF:/app/|SF:|' coverage/lcov.info \
+            || echo "::warning::lcov.info missing"
+
       - name: Cleanup
         if: always()
         run: |
           docker rm --force "$CONTAINER_NAME"
           docker rmi "$CONTAINER_IMAGE"
+
+      - name: Upload coverage
+        if: ${{ !cancelled() && hashFiles('coverage/lcov.info') != '' && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'push' && github.ref_type == 'branch')) }}
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: coverage
+          path: coverage/lcov.info
+          retention-days: 1
+          if-no-files-found: error
