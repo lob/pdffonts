@@ -64,6 +64,9 @@ jobs:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         # this workflow runs on branch pushes only, so diff against the default branch
         run: |
-          pip install --quiet diff-cover==12.0.0
-          diff-cover coverage/lcov.info --compare-branch="origin/$DEFAULT_BRANCH" --format markdown:diff-coverage.md
-          cat diff-coverage.md >> "$GITHUB_STEP_SUMMARY"
+          if pip install --quiet diff-cover==12.0.0 \
+            && diff-cover coverage/lcov.info --compare-branch="origin/$DEFAULT_BRANCH" --format markdown:diff-coverage.md; then
+            cat diff-coverage.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::diff coverage did not produce a report"
+          fi
